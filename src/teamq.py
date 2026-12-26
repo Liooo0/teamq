@@ -1840,12 +1840,12 @@ class RpcServer(threading.Thread):
                 continue
             except OSError:
                 break
-            t = threading.Thread(target=self._handle, args=(conn,), daemon=True)
+            t = threading.Thread(target=self._handle_conn, args=(conn,), daemon=True)
             t.start()
         with contextlib.suppress(OSError):
             srv.close()
 
-    def _handle(self, conn):
+    def _handle_conn(self, conn):
         try:
             conn.settimeout(20.0)
             buf = b""
