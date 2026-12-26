@@ -780,7 +780,7 @@ print("gpu-submit rc", r.returncode, flush=True)
         base = os.path.join(self.tmp, "locked")
         os.makedirs(base, exist_ok=True)
         tid = self.add("orphan hold", mode="managed", assignee="mock", workdir=self.tmp,
-                       agent_cmd="/bin/sh -c 'sleep 300 & exit 0'",
+                       agent_cmd="/bin/sh -c 'env -u TEAMQ_WORKER_INSTANCE sleep 300 & exit 0'",
                        scope="path:%s" % base, max_attempts=1)
         wait_until(lambda: self.state(tid) == "running_agent", timeout=15)
         t = self.task(tid)
