@@ -159,7 +159,25 @@ class Base(unittest.TestCase):
         log = open(self.daemon_log, "ab")
         self.proc = subprocess.Popen(args, env=self.env, stdout=log, stderr=log)
         log.close()
-        wait_until(lambda: self._ping(), timeout=15, what="daemon socket")
+        self._last_ping_err = ""
+
+        def _ready():
+            if self.proc.poll() is not None:
+                try:
+                    dlog = open(self.daemon_log, errors="replace").read()
+                except OSError:
+                    dlog = "<unreadable>"
+                raise AssertionError("daemon exited rc=%s:\n%s" % (self.proc.returncode, dlog[-2000:]))
+            return self._ping()
+
+        try:
+            wait_until(_ready, timeout=15, what="daemon socket")
+        except AssertionError as e:
+            try:
+                dlog = open(self.daemon_log, errors="replace").read()
+            except OSError:
+                dlog = "<unreadable>"
+            raise AssertionError("%s\nping=%s\ndaemon.log:\n%s" % (e, self._last_ping_err, dlog[-2000:]))
         if dispatch:
             self.set_flag("DISPATCH_ENABLED", "1")
         return self.proc
@@ -167,8 +185,12 @@ class Base(unittest.TestCase):
     def _ping(self):
         try:
             r = self.cli("health", "--json", timeout=3)
-            return r.returncode == 0
-        except Exception:  # noqa: BLE001
+            if r.returncode == 0:
+                return True
+            self._last_ping_err = "rc=%s out=%r err=%r" % (r.returncode, r.stdout[-400:], r.stderr[-400:])
+            return False
+        except Exception as e:  # noqa: BLE001
+            self._last_ping_err = repr(e)
             return False
 
     def stop_daemon(self, kill=False):
