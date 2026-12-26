@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Verify zero third-party runtime dependencies
+        run: python -S -c "import sys; sys.path.insert(0, 'src'); import teamq, teamq_runner, teamq_healthcheck"
+      - name: Compile check
+        run: python -m py_compile src/teamq.py src/teamq_runner.py src/teamq_healthcheck.py tests/test_teamq_runner_v1.py
+      - name: Run full acceptance test suite
+        run: python -m unittest -v tests.test_teamq_runner_v1
